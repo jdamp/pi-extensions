@@ -2,8 +2,7 @@
 
 ![pi-telegram screenshot](screenshot.png)
 
-This is an actively maintained fork of [`badlogic/pi-telegram`](https://github.com/badlogic/pi-telegram). It started from upstream commit [`cb34008460b6c1ca036d92322f69d87f626be0fc`](https://github.com/badlogic/pi-telegram/commit/cb34008460b6c1ca036d92322f69d87f626be0fc) and has since diverged substantially.
-
+This is adapted based on https://github.com/llblab/pi-telegram.
 ## Start Here
 
 - [Project Context](./AGENTS.md)

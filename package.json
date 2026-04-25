@@ -12,8 +12,6 @@
   "pi":
   {
     "extensions": [
-      "./extensions/hello-world/index.ts",
-      "./extensions/system-stats/index.ts",
       "./extensions/pi-telegram/index.ts"
     ]
   }

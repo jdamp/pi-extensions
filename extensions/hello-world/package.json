@@ -1,8 +1,0 @@
-{
-  "name": "hello-world-extension",
-  "version": "1.0.0",
-  "description": "A simple pi hello world extension",
-  "pi": {
-    "extensions": ["./index.ts"]
-  }
-}
