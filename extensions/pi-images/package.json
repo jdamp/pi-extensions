@@ -1,0 +1,19 @@
+{
+  "name": "@extensions/pi-images",
+  "version": "1.0.0",
+  "description": "Pi extension for image generation using OpenAI",
+  "main": "index.ts",
+  "type": "module",
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "dependencies": {
+    "openai": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.5"
+  }
+}

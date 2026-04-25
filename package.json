@@ -4,18 +4,18 @@
   "workspaces": [
     "extensions/*"
   ],
-  "dependencies": {
-    "@sinclair/typebox": "^0.34.49"
-  },
   "devDependencies": {
     "@mariozechner/pi-coding-agent": "latest",
+    "@sinclair/typebox": "^0.34.49",
     "@types/node": "^20.0.0",
     "typescript": "^5.4.5"
   },
   "pi":
   {
     "extensions": [
-      "./extensions/pi-telegram/index.ts"
+      "./extensions/pi-telegram/index.ts",
+      "./extensions/pi-harness/index.ts",
+      "./extensions/pi-images/index.ts"
     ]
   }
 }
