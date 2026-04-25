@@ -1548,10 +1548,27 @@ export default function (pi: ExtensionAPI) {
     return changed;
   }
 
+  function isBotAddressed(message: TelegramMessage): boolean {
+    if (message.chat.type === "private") return true;
+    const botUsername = config.botUsername;
+    if (!botUsername) return false;
+    const text = message.text ?? message.caption ?? "";
+    const lowerUsername = `@${botUsername.toLowerCase()}`;
+    return (message.entities ?? []).some((e) => {
+      const entityText = text
+        .slice(e.offset, e.offset + e.length)
+        .toLowerCase();
+      if (e.type === "mention") return entityText === lowerUsername;
+      if (e.type === "bot_command") return entityText.endsWith(lowerUsername);
+      return false;
+    });
+  }
+
   async function handleAuthorizedTelegramEditedMessage(
     message: TelegramMessage,
     ctx: ExtensionContext,
   ): Promise<void> {
+    if (!isBotAddressed(message)) return;
     updateQueuedTelegramTurnFromEditedMessage(message, ctx);
   }
 
@@ -1559,6 +1576,7 @@ export default function (pi: ExtensionAPI) {
     message: TelegramMessage,
     ctx: ExtensionContext,
   ): Promise<void> {
+    if (!isBotAddressed(message)) return;
     const queuedMediaGroup = queueTelegramMediaGroupMessage({
       message,
       groups: mediaGroups,

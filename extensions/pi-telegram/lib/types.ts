@@ -66,12 +66,19 @@ export interface TelegramSticker {
   emoji?: string;
 }
 
+export interface TelegramMessageEntity {
+  type: string;
+  offset: number;
+  length: number;
+}
+
 export interface TelegramMessage {
   message_id: number;
   chat: TelegramChat;
   from?: TelegramUser;
   text?: string;
   caption?: string;
+  entities?: TelegramMessageEntity[];
   media_group_id?: string;
   photo?: TelegramPhotoSize[];
   document?: TelegramDocument;
