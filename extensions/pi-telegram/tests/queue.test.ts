@@ -1121,7 +1121,7 @@ test("Extension runtime polls, pairs, and dispatches an inbound Telegram turn in
     assert.equal(promptBlocks[0]?.type, "text");
     assert.match(
       promptBlocks[0]?.text ?? "",
-      /^\[telegram\] hello from telegram$/,
+      /^\[telegram\] \(from: Test\) hello from telegram$/,
     );
     await handlers.get("session_shutdown")?.({}, ctx);
   } finally {
@@ -1236,7 +1236,7 @@ test("Extension runtime finalizes a drafted preview into the final Telegram repl
     await writeFile(
       configPath,
       JSON.stringify(
-        { botToken: "123:abc", allowedUserId: 77, lastUpdateId: 0 },
+        { botToken: "123:abc", allowedChatIds: [99], lastUpdateId: 0 },
         null,
         "\t",
       ) + "\n",
@@ -1407,7 +1407,7 @@ test("Extension runtime carries queued follow-ups into history after an aborted 
     await writeFile(
       configPath,
       JSON.stringify(
-        { botToken: "123:abc", allowedUserId: 77, lastUpdateId: 0 },
+        { botToken: "123:abc", allowedChatIds: [99], lastUpdateId: 0 },
         null,
         "\t",
       ) + "\n",
@@ -1640,7 +1640,7 @@ test("Extension runtime runs queued status control before the next queued prompt
     await writeFile(
       configPath,
       JSON.stringify(
-        { botToken: "123:abc", allowedUserId: 77, lastUpdateId: 0 },
+        { botToken: "123:abc", allowedChatIds: [99], lastUpdateId: 0 },
         null,
         "\t",
       ) + "\n",
@@ -1731,11 +1731,11 @@ test("Extension runtime runs queued status control before the next queued prompt
       idleCtx,
     );
     await waitForCondition(() => runtimeEvents.length >= 3);
-    assert.equal(runtimeEvents[0], "dispatch:[telegram] first request");
+    assert.equal(runtimeEvents[0], "dispatch:[telegram] (from: Test) first request");
     assert.match(runtimeEvents[1] ?? "", /^send:<b>Context:<\/b>/);
     assert.equal(
       runtimeEvents[2],
-      "dispatch:[telegram] follow up after status",
+      "dispatch:[telegram] (from: Test) follow up after status",
     );
     await handlers.get("session_shutdown")?.({}, idleCtx);
   } finally {
@@ -1861,7 +1861,7 @@ test("Extension runtime runs queued model control before the next queued prompt 
     await writeFile(
       configPath,
       JSON.stringify(
-        { botToken: "123:abc", allowedUserId: 77, lastUpdateId: 0 },
+        { botToken: "123:abc", allowedChatIds: [99], lastUpdateId: 0 },
         null,
         "\t",
       ) + "\n",
@@ -1952,9 +1952,9 @@ test("Extension runtime runs queued model control before the next queued prompt 
       idleCtx,
     );
     await waitForCondition(() => runtimeEvents.length >= 3);
-    assert.equal(runtimeEvents[0], "dispatch:[telegram] first request");
+    assert.equal(runtimeEvents[0], "dispatch:[telegram] (from: Test) first request");
     assert.equal(runtimeEvents[1], "send:<b>Choose a model:</b>");
-    assert.equal(runtimeEvents[2], "dispatch:[telegram] follow up after model");
+    assert.equal(runtimeEvents[2], "dispatch:[telegram] (from: Test) follow up after model");
     await handlers.get("session_shutdown")?.({}, idleCtx);
   } finally {
     globalThis.fetch = originalFetch;
@@ -2067,7 +2067,7 @@ test("Extension runtime keeps queued turns blocked until compaction completes", 
     await writeFile(
       configPath,
       JSON.stringify(
-        { botToken: "123:abc", allowedUserId: 77, lastUpdateId: 0 },
+        { botToken: "123:abc", allowedChatIds: [99], lastUpdateId: 0 },
         null,
         "\t",
       ) + "\n",
@@ -2120,13 +2120,13 @@ test("Extension runtime keeps queued turns blocked until compaction completes", 
     await waitForCondition(() => getUpdatesCalls >= 3);
     assert.equal(
       runtimeEvents.some(
-        (event) => event === "dispatch:[telegram] follow up after compaction",
+        (event) => event === "dispatch:[telegram] (from: Test) follow up after compaction",
       ),
       false,
     );
     compactHooks?.onComplete();
     await waitForCondition(() =>
-      runtimeEvents.includes("dispatch:[telegram] follow up after compaction"),
+      runtimeEvents.includes("dispatch:[telegram] (from: Test) follow up after compaction"),
     );
     await waitForCondition(() =>
       runtimeEvents.includes("send:Compaction completed."),
@@ -2229,7 +2229,7 @@ test("Extension runtime coalesces media-group updates into one delayed dispatch"
     await writeFile(
       configPath,
       JSON.stringify(
-        { botToken: "123:abc", allowedUserId: 77, lastUpdateId: 0 },
+        { botToken: "123:abc", allowedChatIds: [99], lastUpdateId: 0 },
         null,
         "\t",
       ) + "\n",
@@ -2258,7 +2258,7 @@ test("Extension runtime coalesces media-group updates into one delayed dispatch"
     await waitForCondition(() => runtimeEvents.length === 1, 2500);
     assert.equal(
       runtimeEvents[0],
-      "dispatch:[telegram] first caption\n\nsecond caption",
+      "dispatch:[telegram] (from: Test) first caption\n\nsecond caption",
     );
     await handlers.get("session_shutdown")?.({}, ctx);
   } finally {
@@ -2371,7 +2371,7 @@ test("Extension runtime applies reaction priority and removal before the next di
     await writeFile(
       configPath,
       JSON.stringify(
-        { botToken: "123:abc", allowedUserId: 77, lastUpdateId: 0 },
+        { botToken: "123:abc", allowedChatIds: [99], lastUpdateId: 0 },
         null,
         "\t",
       ) + "\n",
@@ -2492,8 +2492,8 @@ test("Extension runtime applies reaction priority and removal before the next di
       idleCtx,
     );
     await waitForCondition(() => runtimeEvents.length === 2);
-    assert.equal(runtimeEvents[0], "dispatch:[telegram] first request");
-    assert.equal(runtimeEvents[1], "dispatch:[telegram] newer waiting");
+    assert.equal(runtimeEvents[0], "dispatch:[telegram] (from: Test) first request");
+    assert.equal(runtimeEvents[1], "dispatch:[telegram] (from: Test) newer waiting");
     await handlers.get("agent_start")?.({}, activeCtx);
     await handlers.get("agent_end")?.(
       {
@@ -2508,8 +2508,8 @@ test("Extension runtime applies reaction priority and removal before the next di
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepEqual(runtimeEvents, [
-      "dispatch:[telegram] first request",
-      "dispatch:[telegram] newer waiting",
+      "dispatch:[telegram] (from: Test) first request",
+      "dispatch:[telegram] (from: Test) newer waiting",
     ]);
     await handlers.get("session_shutdown")?.({}, idleCtx);
   } finally {
@@ -2649,7 +2649,7 @@ test("Extension runtime applies idle model picks immediately and refreshes statu
     await writeFile(
       configPath,
       JSON.stringify(
-        { botToken: "123:abc", allowedUserId: 77, lastUpdateId: 0 },
+        { botToken: "123:abc", allowedChatIds: [99], lastUpdateId: 0 },
         null,
         "\t",
       ) + "\n",
@@ -2859,7 +2859,7 @@ test("Extension runtime switches model in flight and dispatches a continuation t
     await writeFile(
       configPath,
       JSON.stringify(
-        { botToken: "123:abc", allowedUserId: 77, lastUpdateId: 0 },
+        { botToken: "123:abc", allowedChatIds: [99], lastUpdateId: 0 },
         null,
         "\t",
       ) + "\n",
@@ -2917,7 +2917,7 @@ test("Extension runtime switches model in flight and dispatches a continuation t
     } as Response);
     await waitForCondition(() =>
       runtimeEvents.some(
-        (event) => event === "dispatch:[telegram] first request",
+        (event) => event === "dispatch:[telegram] (from: Test) first request",
       ),
     );
     idle = false;
@@ -2969,7 +2969,7 @@ test("Extension runtime switches model in flight and dispatches a continuation t
       ),
     );
     assert.equal(
-      runtimeEvents.includes("dispatch:[telegram] first request"),
+      runtimeEvents.includes("dispatch:[telegram] (from: Test) first request"),
       true,
     );
     assert.equal(
@@ -3120,7 +3120,7 @@ test("Extension runtime delays model-switch abort until the active tool finishes
     await writeFile(
       configPath,
       JSON.stringify(
-        { botToken: "123:abc", allowedUserId: 77, lastUpdateId: 0 },
+        { botToken: "123:abc", allowedChatIds: [99], lastUpdateId: 0 },
         null,
         "\t",
       ) + "\n",
@@ -3178,7 +3178,7 @@ test("Extension runtime delays model-switch abort until the active tool finishes
     } as Response);
     await waitForCondition(() =>
       runtimeEvents.some(
-        (event) => event === "dispatch:[telegram] first request",
+        (event) => event === "dispatch:[telegram] (from: Test) first request",
       ),
     );
     idle = false;
