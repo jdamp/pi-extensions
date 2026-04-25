@@ -8,5 +8,13 @@
     "@mariozechner/pi-coding-agent": "latest",
     "@types/node": "^20.0.0",
     "typescript": "^5.4.5"
+  },
+  "pi":
+  {
+    "extensions": [
+      "./extensions/hello-world/index.ts",
+      "./extensions/system-stats/index.ts",
+      "./extensions/pi-telegram/index.ts"
+    ]
   }
 }
