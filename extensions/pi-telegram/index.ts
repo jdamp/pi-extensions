@@ -1310,12 +1310,37 @@ export default function (pi: ExtensionAPI) {
     prioritizeQueuedTelegramTurnByMessageId(reactionUpdate.message_id, ctx);
   }
 
+  function formatTelegramSenderName(user: TelegramUser): string {
+    const fullName = [user.first_name, user.last_name]
+      .filter(Boolean)
+      .join(" ");
+    return user.username ? `${fullName} (@${user.username})` : fullName;
+  }
+
+  function buildTelegramMessagePrefix(message: TelegramMessage | undefined): string {
+    if (!message) return TELEGRAM_PREFIX;
+    const parts: string[] = [];
+    if (message.from) {
+      parts.push(`from: ${formatTelegramSenderName(message.from)}`);
+    }
+    if (message.date) {
+      const ts = new Date(message.date * 1000)
+        .toISOString()
+        .replace("T", " ")
+        .slice(0, 16) + " UTC";
+      parts.push(ts);
+    }
+    return parts.length > 0
+      ? `${TELEGRAM_PREFIX} (${parts.join(", ")})`
+      : TELEGRAM_PREFIX;
+  }
+
   async function createTelegramTurn(
     messages: TelegramMessage[],
     historyTurns: PendingTelegramTurn[] = [],
   ): Promise<PendingTelegramTurn> {
     return buildTelegramPromptTurn({
-      telegramPrefix: TELEGRAM_PREFIX,
+      telegramPrefix: buildTelegramMessagePrefix(messages[0]),
       messages,
       historyTurns,
       queueOrder: nextQueuedTelegramItemOrder++,

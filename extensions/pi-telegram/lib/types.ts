@@ -14,6 +14,7 @@ export interface TelegramUser {
   id: number;
   is_bot: boolean;
   first_name: string;
+  last_name?: string;
   username?: string;
 }
 
@@ -76,6 +77,7 @@ export interface TelegramMessage {
   message_id: number;
   chat: TelegramChat;
   from?: TelegramUser;
+  date?: number;
   text?: string;
   caption?: string;
   entities?: TelegramMessageEntity[];
