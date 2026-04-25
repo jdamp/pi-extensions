@@ -50,13 +50,18 @@ test("Update helpers extract deleted business-message ids only from Bot API shap
 test("Update routing classifies authorization state for pair, allow, and deny", () => {
   assert.deepEqual(getTelegramAuthorizationState(10), {
     kind: "pair",
-    userId: 10,
+    chatId: 10,
   });
-  assert.deepEqual(getTelegramAuthorizationState(10, 10), { kind: "allow" });
-  assert.deepEqual(getTelegramAuthorizationState(10, 11), { kind: "deny" });
+  assert.deepEqual(getTelegramAuthorizationState(10, []), {
+    kind: "pair",
+    chatId: 10,
+  });
+  assert.deepEqual(getTelegramAuthorizationState(10, [10]), { kind: "allow" });
+  assert.deepEqual(getTelegramAuthorizationState(10, [11]), { kind: "deny" });
+  assert.deepEqual(getTelegramAuthorizationState(10, [11, 10]), { kind: "allow" });
 });
 
-test("Update routing extracts only private human callback queries", () => {
+test("Update routing extracts only human callback queries (private and group)", () => {
   assert.equal(
     getAuthorizedTelegramCallbackQuery({
       callback_query: {
@@ -66,32 +71,58 @@ test("Update routing extracts only private human callback queries", () => {
     }),
     undefined,
   );
-  const query = getAuthorizedTelegramCallbackQuery({
-    callback_query: {
-      from: { id: 1, is_bot: false },
-      message: { chat: { type: "private" } },
-    },
-  });
-  assert.ok(query);
-});
-
-test("Update routing extracts private human messages and edited messages separately", () => {
+  // No message attached → ignored
   assert.equal(
-    getAuthorizedTelegramMessage({
-      message: {
-        chat: { type: "group" },
+    getAuthorizedTelegramCallbackQuery({
+      callback_query: {
         from: { id: 1, is_bot: false },
       },
     }),
     undefined,
   );
-  const directMessage = getAuthorizedTelegramMessage({
+  const privateQuery = getAuthorizedTelegramCallbackQuery({
+    callback_query: {
+      from: { id: 1, is_bot: false },
+      message: { chat: { type: "private" } },
+    },
+  });
+  assert.ok(privateQuery);
+  const groupQuery = getAuthorizedTelegramCallbackQuery({
+    callback_query: {
+      from: { id: 1, is_bot: false },
+      message: { chat: { type: "group", id: 100 } },
+    },
+  });
+  assert.ok(groupQuery);
+});
+
+test("Update routing extracts human messages and edited messages from private and group chats", () => {
+  // Bot messages are always rejected
+  assert.equal(
+    getAuthorizedTelegramMessage({
+      message: {
+        chat: { type: "group" },
+        from: { id: 1, is_bot: true },
+      },
+    }),
+    undefined,
+  );
+  // Human message in a private chat
+  const privateMessage = getAuthorizedTelegramMessage({
     message: {
       chat: { type: "private" },
       from: { id: 1, is_bot: false },
     },
   });
-  assert.ok(directMessage);
+  assert.ok(privateMessage);
+  // Human message in a group chat is now accepted
+  const groupMessage = getAuthorizedTelegramMessage({
+    message: {
+      chat: { type: "group", id: 100 },
+      from: { id: 1, is_bot: false },
+    },
+  });
+  assert.ok(groupMessage);
   const editedMessage = getAuthorizedTelegramEditedMessage({
     edited_message: {
       chat: { type: "private" },
@@ -99,6 +130,13 @@ test("Update routing extracts private human messages and edited messages separat
     },
   });
   assert.ok(editedMessage);
+  const groupEditedMessage = getAuthorizedTelegramEditedMessage({
+    edited_message: {
+      chat: { type: "supergroup", id: 200 },
+      from: { id: 2, is_bot: false },
+    },
+  });
+  assert.ok(groupEditedMessage);
 });
 
 test("Update flow prioritizes deleted business-message handling over other update kinds", () => {
@@ -110,20 +148,21 @@ test("Update flow prioritizes deleted business-message handling over other updat
         user: { id: 1, is_bot: false },
       },
     },
-    1,
+    [1],
   );
   assert.deepEqual(action, { kind: "deleted", messageIds: [1, 2] });
 });
 
 test("Update flow returns authorized callback, message, and edit actions", () => {
+  // Private chat: chat.id === from.id for authorization
   const callbackAction = buildTelegramUpdateFlowAction(
     {
       callback_query: {
         from: { id: 7, is_bot: false },
-        message: { chat: { type: "private" } },
+        message: { chat: { type: "private", id: 7 } },
       },
     },
-    7,
+    [7],
   );
   assert.equal(callbackAction.kind, "callback");
   assert.deepEqual(
@@ -132,6 +171,7 @@ test("Update flow returns authorized callback, message, and edit actions", () =>
       : undefined,
     { kind: "allow" },
   );
+  // No allowedChatIds → pair using chat.id (falls back to from.id when chat.id absent)
   const messageAction = buildTelegramUpdateFlowAction({
     message: {
       chat: { type: "private" },
@@ -141,7 +181,24 @@ test("Update flow returns authorized callback, message, and edit actions", () =>
   assert.equal(messageAction.kind, "message");
   assert.deepEqual(
     messageAction.kind === "message" ? messageAction.authorization : undefined,
-    { kind: "pair", userId: 9 },
+    { kind: "pair", chatId: 9 },
+  );
+  // Group chat uses chat.id for authorization
+  const groupMessageAction = buildTelegramUpdateFlowAction(
+    {
+      message: {
+        chat: { type: "group", id: 100 },
+        from: { id: 9, is_bot: false },
+      },
+    },
+    [100],
+  );
+  assert.equal(groupMessageAction.kind, "message");
+  assert.deepEqual(
+    groupMessageAction.kind === "message"
+      ? groupMessageAction.authorization
+      : undefined,
+    { kind: "allow" },
   );
   const editAction = buildTelegramUpdateFlowAction(
     {
@@ -150,7 +207,7 @@ test("Update flow returns authorized callback, message, and edit actions", () =>
         from: { id: 9, is_bot: false },
       },
     },
-    9,
+    [9],
   );
   assert.equal(editAction.kind, "edited-message");
 });
@@ -227,10 +284,10 @@ test("Update execution plan can be built directly from updates", () => {
     {
       callback_query: {
         from: { id: 4, is_bot: false },
-        message: { chat: { type: "private" } },
+        message: { chat: { type: "private", id: 4 } },
       },
     },
-    5,
+    [5],
   );
   assert.equal(plan.kind, "callback");
   assert.equal(plan.kind === "callback" ? plan.shouldDeny : false, true);
@@ -279,7 +336,7 @@ test("Update runtime can execute directly from raw updates", async () => {
       removePendingMediaGroupMessages: () => {},
       removeQueuedTelegramTurnsByMessageIds: () => 0,
       handleAuthorizedTelegramReactionUpdate: async () => {},
-      pairTelegramUserIfNeeded: async () => {
+      pairTelegramChatIfNeeded: async () => {
         events.push("pair");
         return true;
       },
@@ -314,13 +371,13 @@ test("Update runtime routes edited messages without creating normal message turn
         from: { id: 7, is_bot: false },
       },
     },
-    7,
+    [10],
     {
       ctx: {} as never,
       removePendingMediaGroupMessages: () => {},
       removeQueuedTelegramTurnsByMessageIds: () => 0,
       handleAuthorizedTelegramReactionUpdate: async () => {},
-      pairTelegramUserIfNeeded: async () => false,
+      pairTelegramChatIfNeeded: async () => false,
       answerCallbackQuery: async () => {},
       handleAuthorizedTelegramCallbackQuery: async () => {},
       sendTextReply: async () => undefined,
@@ -343,7 +400,7 @@ test("Update runtime handles callback deny and message pair flows", async () => 
       query: {
         id: "cb",
         from: { id: 1, is_bot: false },
-        message: { chat: { type: "private" } },
+        message: { chat: { type: "private", id: 1 } },
       },
       shouldPair: true,
       shouldDeny: true,
@@ -353,8 +410,8 @@ test("Update runtime handles callback deny and message pair flows", async () => 
       removePendingMediaGroupMessages: () => {},
       removeQueuedTelegramTurnsByMessageIds: () => 0,
       handleAuthorizedTelegramReactionUpdate: async () => {},
-      pairTelegramUserIfNeeded: async (userId) => {
-        events.push(`pair:${userId}`);
+      pairTelegramChatIfNeeded: async (chatId) => {
+        events.push(`pair:${chatId}`);
         return true;
       },
       answerCallbackQuery: async (id, text) => {
@@ -392,7 +449,7 @@ test("Update runtime handles callback deny and message pair flows", async () => 
       removePendingMediaGroupMessages: () => {},
       removeQueuedTelegramTurnsByMessageIds: () => 0,
       handleAuthorizedTelegramReactionUpdate: async () => {},
-      pairTelegramUserIfNeeded: async () => true,
+      pairTelegramChatIfNeeded: async () => true,
       answerCallbackQuery: async () => {},
       handleAuthorizedTelegramCallbackQuery: async () => {},
       sendTextReply: async (chatId, replyToMessageId, text) => {

@@ -21,7 +21,7 @@ export interface TelegramConfig {
   botToken?: string;
   botUsername?: string;
   botId?: number;
-  allowedUserId?: number;
+  allowedChatIds?: number[];
   lastUpdateId?: number;
 }
 

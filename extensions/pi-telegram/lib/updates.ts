@@ -87,18 +87,18 @@ export interface TelegramUpdateRoutingLike {
 }
 
 export type TelegramAuthorizationState =
-  | { kind: "pair"; userId: number }
+  | { kind: "pair"; chatId: number }
   | { kind: "allow" }
   | { kind: "deny" };
 
 export function getTelegramAuthorizationState(
-  userId: number,
-  allowedUserId?: number,
+  chatId: number,
+  allowedChatIds?: number[],
 ): TelegramAuthorizationState {
-  if (allowedUserId === undefined) {
-    return { kind: "pair", userId };
+  if (!allowedChatIds || allowedChatIds.length === 0) {
+    return { kind: "pair", chatId };
   }
-  if (userId === allowedUserId) {
+  if (allowedChatIds.includes(chatId)) {
     return { kind: "allow" };
   }
   return { kind: "deny" };
@@ -109,8 +109,7 @@ export function getAuthorizedTelegramCallbackQuery(
 ): TelegramCallbackQueryLike | undefined {
   const query = update.callback_query;
   if (!query) return undefined;
-  const message = query.message;
-  if (!message || message.chat.type !== "private" || query.from.is_bot) {
+  if (!query.message || query.from.is_bot) {
     return undefined;
   }
   return query;
@@ -120,12 +119,7 @@ export function getAuthorizedTelegramMessage(
   update: TelegramUpdateRoutingLike,
 ): TelegramMessageLike | undefined {
   const message = update.message;
-  if (
-    !message ||
-    message.chat.type !== "private" ||
-    !message.from ||
-    message.from.is_bot
-  ) {
+  if (!message || !message.from || message.from.is_bot) {
     return undefined;
   }
   return message;
@@ -135,12 +129,7 @@ export function getAuthorizedTelegramEditedMessage(
   update: TelegramUpdateRoutingLike,
 ): TelegramMessageLike | undefined {
   const message = update.edited_message;
-  if (
-    !message ||
-    message.chat.type !== "private" ||
-    !message.from ||
-    message.from.is_bot
-  ) {
+  if (!message || !message.from || message.from.is_bot) {
     return undefined;
   }
   return message;
@@ -178,9 +167,14 @@ export type TelegramUpdateFlowAction =
       authorization: TelegramAuthorizationState;
     };
 
+function getMessageChatId(message: TelegramMessageLike): number | undefined {
+  const id = message.chat.id;
+  return typeof id === "number" ? id : undefined;
+}
+
 export function buildTelegramUpdateFlowAction(
   update: TelegramUpdateFlowLike,
-  allowedUserId?: number,
+  allowedChatIds?: number[],
 ): TelegramUpdateFlowAction {
   const deletedMessageIds = extractDeletedTelegramMessageIds(update);
   if (deletedMessageIds.length > 0) {
@@ -191,37 +185,33 @@ export function buildTelegramUpdateFlowAction(
   }
   const query = getAuthorizedTelegramCallbackQuery(update);
   if (query) {
+    const chatId =
+      (query.message ? getMessageChatId(query.message) : undefined) ??
+      query.from.id;
     return {
       kind: "callback",
       query,
-      authorization: getTelegramAuthorizationState(
-        query.from.id,
-        allowedUserId,
-      ),
+      authorization: getTelegramAuthorizationState(chatId, allowedChatIds),
     };
   }
   const message = getAuthorizedTelegramMessage(update);
   if (message?.from) {
+    const chatId = getMessageChatId(message) ?? message.from.id;
     return {
       kind: "message",
       message: message as TelegramMessageLike & { from: TelegramUserLike },
-      authorization: getTelegramAuthorizationState(
-        message.from.id,
-        allowedUserId,
-      ),
+      authorization: getTelegramAuthorizationState(chatId, allowedChatIds),
     };
   }
   const editedMessage = getAuthorizedTelegramEditedMessage(update);
   if (editedMessage?.from) {
+    const chatId = getMessageChatId(editedMessage) ?? editedMessage.from.id;
     return {
       kind: "edited-message",
       message: editedMessage as TelegramMessageLike & {
         from: TelegramUserLike;
       },
-      authorization: getTelegramAuthorizationState(
-        editedMessage.from.id,
-        allowedUserId,
-      ),
+      authorization: getTelegramAuthorizationState(chatId, allowedChatIds),
     };
   }
   return { kind: "ignore" };
@@ -293,10 +283,10 @@ export function buildTelegramUpdateExecutionPlan(
 
 export function buildTelegramUpdateExecutionPlanFromUpdate(
   update: TelegramUpdateFlowLike,
-  allowedUserId?: number,
+  allowedChatIds?: number[],
 ): TelegramUpdateExecutionPlan {
   return buildTelegramUpdateExecutionPlan(
-    buildTelegramUpdateFlowAction(update, allowedUserId),
+    buildTelegramUpdateFlowAction(update, allowedChatIds),
   );
 }
 
@@ -318,8 +308,8 @@ export interface TelegramUpdateRuntimeDeps {
     >,
     ctx: ExtensionContext,
   ) => Promise<void>;
-  pairTelegramUserIfNeeded: (
-    userId: number,
+  pairTelegramChatIfNeeded: (
+    chatId: number,
     ctx: ExtensionContext,
   ) => Promise<boolean>;
   answerCallbackQuery: (
@@ -374,11 +364,11 @@ function getTelegramMessageReplyTarget(
 
 export async function executeTelegramUpdate(
   update: TelegramUpdateFlowLike,
-  allowedUserId: number | undefined,
+  allowedChatIds: number[] | undefined,
   deps: TelegramUpdateRuntimeDeps,
 ): Promise<void> {
   await executeTelegramUpdatePlan(
-    buildTelegramUpdateExecutionPlanFromUpdate(update, allowedUserId),
+    buildTelegramUpdateExecutionPlanFromUpdate(update, allowedChatIds),
     deps,
   );
 }
@@ -402,7 +392,10 @@ export async function executeTelegramUpdatePlan(
   }
   if (plan.kind === "callback") {
     if (plan.shouldPair) {
-      await deps.pairTelegramUserIfNeeded(plan.query.from.id, deps.ctx);
+      const chatId =
+        (plan.query.message ? (plan.query.message.chat.id ?? undefined) : undefined) ??
+        plan.query.from.id;
+      await deps.pairTelegramChatIfNeeded(chatId, deps.ctx);
     }
     if (plan.shouldDeny) {
       const callbackQueryId = getTelegramCallbackQueryId(plan.query);
@@ -418,7 +411,10 @@ export async function executeTelegramUpdatePlan(
     return;
   }
   const pairedNow = plan.shouldPair
-    ? await deps.pairTelegramUserIfNeeded(plan.message.from.id, deps.ctx)
+    ? await deps.pairTelegramChatIfNeeded(
+        plan.message.chat.id ?? plan.message.from.id,
+        deps.ctx,
+      )
     : false;
   const replyTarget = getTelegramMessageReplyTarget(plan.message);
   if (

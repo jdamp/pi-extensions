@@ -366,7 +366,7 @@ export default function (pi: ExtensionAPI) {
       );
       return;
     }
-    if (!config.allowedUserId) {
+    if (!config.allowedChatIds?.length) {
       ctx.ui.setStatus(
         "telegram",
         `${label} ${theme.fg("warning", "awaiting pairing")}`,
@@ -1280,10 +1280,9 @@ export default function (pi: ExtensionAPI) {
   ): Promise<void> {
     const reactionUser = reactionUpdate.user;
     if (
-      reactionUpdate.chat.type !== "private" ||
       !reactionUser ||
       reactionUser.is_bot ||
-      reactionUser.id !== config.allowedUserId
+      !config.allowedChatIds?.includes(reactionUpdate.chat.id)
     ) {
       return;
     }
@@ -1470,8 +1469,8 @@ export default function (pi: ExtensionAPI) {
       }
     }
     await sendTextReply(message.chat.id, message.message_id, helpText);
-    if (config.allowedUserId === undefined && message.from) {
-      config.allowedUserId = message.from.id;
+    if (!config.allowedChatIds?.length) {
+      config.allowedChatIds = [message.chat.id];
       await writeTelegramConfig(AGENT_DIR, CONFIG_PATH, config);
       updateStatus(ctx);
     }
@@ -1574,16 +1573,16 @@ export default function (pi: ExtensionAPI) {
     await dispatchAuthorizedTelegramMessages([message], ctx);
   }
 
-  async function pairTelegramUserIfNeeded(
-    userId: number,
+  async function pairTelegramChatIfNeeded(
+    chatId: number,
     ctx: ExtensionContext,
   ): Promise<boolean> {
     const authorization = getTelegramAuthorizationState(
-      userId,
-      config.allowedUserId,
+      chatId,
+      config.allowedChatIds,
     );
     if (authorization.kind !== "pair") return false;
-    config.allowedUserId = authorization.userId;
+    config.allowedChatIds = [...(config.allowedChatIds ?? []), authorization.chatId];
     await writeTelegramConfig(AGENT_DIR, CONFIG_PATH, config);
     updateStatus(ctx);
     return true;
@@ -1593,7 +1592,7 @@ export default function (pi: ExtensionAPI) {
     update: TelegramUpdate,
     ctx: ExtensionContext,
   ): Promise<void> {
-    await executeTelegramUpdate(update, config.allowedUserId, {
+    await executeTelegramUpdate(update, config.allowedChatIds, {
       ctx,
       removePendingMediaGroupMessages,
       removeQueuedTelegramTurnsByMessageIds,
@@ -1606,7 +1605,7 @@ export default function (pi: ExtensionAPI) {
           nextCtx,
         );
       },
-      pairTelegramUserIfNeeded,
+      pairTelegramChatIfNeeded,
       answerCallbackQuery,
       handleAuthorizedTelegramCallbackQuery: async (query, nextCtx) => {
         await handleAuthorizedTelegramCallbackQuery(
@@ -1707,7 +1706,11 @@ export default function (pi: ExtensionAPI) {
     getStatusLines: () => {
       return [
         `bot: ${config.botUsername ? `@${config.botUsername}` : "not configured"}`,
-        `allowed user: ${config.allowedUserId ?? "not paired"}`,
+        `allowed chats: ${
+          config.allowedChatIds?.length
+            ? config.allowedChatIds.join(", ")
+            : "not paired"
+        }`,
         `polling: ${pollingPromise ? "running" : "stopped"}`,
         `active telegram turn: ${activeTelegramTurn ? "yes" : "no"}`,
         `queued telegram turns: ${queuedTelegramItems.length}`,
