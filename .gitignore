@@ -1,0 +1,10 @@
+# Dependencies
+node_modules/
+
+# Build artifacts
+dist/
+
+# environment
+.env
+.env.*
+!.env.example
