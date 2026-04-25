@@ -4,6 +4,9 @@
   "workspaces": [
     "extensions/*"
   ],
+  "dependencies": {
+    "@sinclair/typebox": "^0.34.49"
+  },
   "devDependencies": {
     "@mariozechner/pi-coding-agent": "latest",
     "@types/node": "^20.0.0",

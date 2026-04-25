@@ -11,7 +11,7 @@ pi install git:github.com/jdamp/pi-extensions
 
 | Extension | Description |
 |-----------|-------------|
-| [hello-world](./extensions/hello-world) | A simple pi hello world extension demonstrating basic commands and events. |
-| [system-stats](./extensions/system-stats) | An extension to get system statistics (memory, CPU, uptime) via a custom tool. |
+| [pi-harness](./extensions/pi-harness) | Harness extension for pi. |
+| [pi-telegram](./extensions/pi-telegram) | Better Telegram DM bridge extension for pi. |
 
 See the individual packages README for details.

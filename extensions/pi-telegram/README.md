@@ -3,6 +3,7 @@
 ![pi-telegram screenshot](screenshot.png)
 
 This is adapted based on https://github.com/llblab/pi-telegram.
+
 ## Start Here
 
 - [Project Context](./AGENTS.md)

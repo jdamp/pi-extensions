@@ -1,0 +1,12 @@
+{
+  "name": "@jdamp/pi-harness",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Harness extension for pi",
+  "type": "module",
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}
