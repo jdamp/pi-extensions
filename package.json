@@ -15,7 +15,6 @@
     "extensions": [
       "./extensions/pi-telegram/index.ts",
       "./extensions/pi-harness/index.ts",
-      "./extensions/pi-images/index.ts",
       "./extensions/pi-linkding/index.ts"
     ]
   }
