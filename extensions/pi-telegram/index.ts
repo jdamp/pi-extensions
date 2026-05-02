@@ -1787,6 +1787,7 @@ export default function (pi: ExtensionAPI) {
       compactionInProgress = sessionStartState.compactionInProgress;
       await mkdir(TEMP_DIR, { recursive: true });
       await cleanupTelegramTempFiles(TEMP_DIR, TELEGRAM_TEMP_FILE_MAX_AGE_MS);
+      await startPolling(ctx);
       updateStatus(ctx);
     },
     onSessionShutdown: async (_event, _ctx) => {

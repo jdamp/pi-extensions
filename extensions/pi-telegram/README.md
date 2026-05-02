@@ -60,6 +60,8 @@ Link the bridge to your current pi session:
 /telegram-connect
 ```
 
+After a bot token is saved, the bridge reconnects automatically on every pi session start, resuming from the last processed update. Use `/telegram-connect` only on first setup, or to reconnect after `/telegram-disconnect`.
+
 _(Note: The bridge is session-local. Only one pi session can be connected to the bot at a time.)_
 
 ### 3. Pair your account
